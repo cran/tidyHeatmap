@@ -44,24 +44,14 @@ knitr::opts_chunk$set(
 ## Citation
 Mangiola et al., (2020). tidyHeatmap: an R package for modular heatmap production based on tidy principles. Journal of Open Source Software, 5(52), 2472, https://doi.org/10.21105/joss.02472
 
-Please have a look also to 
-
-- [tidygate](https://github.com/stemangiola/tidygate/) for adding custom gate information to your tibble 
-- [tidySingleCellExperiment](https://stemangiola.github.io/tidySingleCellExperiment/) for tidy manipulation of Seurat objects
-- [tidyseurat](https://stemangiola.github.io/tidyseurat/) for tidy manipulation of Seurat objects
-- [tidybulk](https://stemangiola.github.io/tidybulk/) for tidy high-level data analysis and manipulation 
-- [tidySummarizedExperiment](https://stemangiola.github.io/tidySummarizedExperiment/) for heatmaps produced with tidy principles
-
-website: [stemangiola.github.io/tidyHeatmap](https://stemangiola.github.io/tidyHeatmap/)
-
 `tidyHeatmap` is a package that introduces tidy principles to the creation of information-rich heatmaps. 
 This package uses [ComplexHeatmap](https://bioconductor.org/packages/release/bioc/html/ComplexHeatmap.html) as graphical engine.
+website: [stemangiola.github.io/tidyHeatmap](https://stemangiola.github.io/tidyHeatmap/)
 
 **Advantages:**
 
   - Modular annotation with just specifying column names
-  - Custom grouping of rows is easy to specify providing a grouped tbl.
-    For example `df |> group_by(...)`
+  - Custom grouping of rows/columns is easy to specify with `annotation_group`, e.g. `heatmap(...) |> annotation_group(...)`
   - Labels size adjusted by row and column total number
   - Default use of Brewer and Viridis palettes
 
@@ -70,7 +60,7 @@ This package uses [ComplexHeatmap](https://bioconductor.org/packages/release/bio
 Function | Description
 ------------ | -------------
 `heatmap` | Plots base heatmap
-`group_by` | `dplyr` function - groups heatpmap rows/columns
+`annotation_group` | Adds group annotation strips and grouping to the heatmap (replaces group_by)
 `annotation_tile` | Adds tile annotation to the heatmap
 `annotation_point` | Adds point annotation to the heatmap
 `annotation_bar` | Adds bar annotation to the heatmap
@@ -205,30 +195,32 @@ mtcars_tidy_groupings =
 	mutate(property_group = if_else(Property %in% c("cyl", "disp"), "Engine", "Other"))
 
 mtcars_tidy_groupings |> 
-	group_by(vs, property_group) |>
-	heatmap(`Car name`, Property, Value,	scale = "row"	) |>
+	heatmap(`Car name`, Property, Value, scale = "row") |>
+	annotation_group(vs, property_group) |>
 	annotation_tile(hp)
 ```
 
-We can provide colour palettes to groupings
+You can provide colour palettes and other aesthetics to groupings
 
 ```{r grouping2, fig.width=10, fig.height=10}
 mtcars_tidy_groupings |> 
-	group_by(vs, property_group) |>
 	heatmap(
-		`Car name`, Property, Value	,	
-		scale = "row",
+		`Car name`, Property, Value ,  
+		scale = "row"
+	) |>
+	annotation_group(
+		vs, property_group,
 		palette_grouping = list(
-			
 			# For first grouping (vs)
 			c("#66C2A5", "#FC8D62"), 
-			
 			# For second grouping (property_group)
 			c("#b58b4c", "#74a6aa")
-		)
+		),
+		group_label_fontsize = 14,
+		show_group_name = TRUE,
+		group_strip_height = grid::unit(20, "pt")
 	) |>
 	annotation_tile(hp)
-
 ```
 
 We can split based on the cladogram
@@ -308,7 +300,7 @@ mtcars_tidy |>
 		Value,	
 		scale = "row"
 	) |>
-	add_tile(
+	annotation_tile(
 		hp, 
 		palette = c("red", "white", "blue")
 	)
@@ -334,12 +326,32 @@ mtcars_tidy |>
 
 ```{r multiple, fig.width=10, fig.height=10}
 tidyHeatmap::pasilla |>
-	group_by(location, type) |>
 	heatmap(
 		.column = sample,
 		.row = symbol,
-		.value = `count normalised adjusted`,	
+		.value = `count normalised adjusted`,  
 		scale = "row"
+	) |>
+	annotation_group(location, type) |>
+	annotation_tile(condition) |>
+	annotation_tile(activation)
+```
+
+Example with custom aesthetics for annotation_group
+
+```{r multiple-aesthetics, fig.width=10, fig.height=10}
+tidyHeatmap::pasilla |>
+	heatmap(
+		.column = sample,
+		.row = symbol,
+		.value = `count normalised adjusted`,  
+		scale = "row"
+	) |>
+	annotation_group(
+		location, type,
+		group_label_fontsize = 12,
+		group_strip_height = grid::unit(15, "pt"),
+		show_group_name = FALSE
 	) |>
 	annotation_tile(condition) |>
 	annotation_tile(activation)
@@ -350,7 +362,6 @@ Remove legends, adding aesthetics to annotations in a modular fashion, using `Co
 ```{r nolegend, fig.width=10, fig.height=10}
 
 tidyHeatmap::pasilla |>
-	group_by(location, type) |>
 	heatmap(
 		.column = sample,
 		.row = symbol,
@@ -478,11 +489,56 @@ tidyHeatmap::pasilla |>
 
 # Adding heatmap side-by-side
 
-```{r sidebyside, warning=FALSE, fig.width=10, fig.height=10}
+```{r sidebyside, warning=FALSE, fig.width=10, fig.height=6}
 
 p_heatmap = heatmap(mtcars_tidy, `Car name`, Property, Value, scale = "row") 
 
-p_heatmap + p_heatmap
+p_heatmap + p_heatmap 
+
+```
+
+Add more than two heatmaps
+
+> **Note:**
+> 
+> Due to limitations in R's method dispatch, adding more than two tidyHeatmap heatmaps using the `+` operator (e.g. `p_heatmap + p_heatmap + p_heatmap`) may result in an error or unexpected behavior. 
+> 
+> To robustly combine more than two heatmaps, convert each to a ComplexHeatmap object first, this will use the `+` functionality of `ComplexHeatmap`. This ensures that all objects are compatible and can be combined using ComplexHeatmap's native addition functionality.
+
+```{r three_ways, warning=FALSE, fig.width=10, fig.height=6}
+as_ComplexHeatmap(p_heatmap) +
+  as_ComplexHeatmap(p_heatmap) +
+  as_ComplexHeatmap(p_heatmap)
+```
+
+
+# Using patchwork to integrate across heatmaps and including ggplots
+
+```{r patchworkintegrate, fig.width=10, fig.height=6}
+library(ggplot2)
+library(patchwork)
+
+p_heatmap =
+	mtcars_tidy |> 
+	heatmap(
+		`Car name`, Property, Value,	
+		scale = "row", 
+			show_heatmap_legend = FALSE,
+		row_names_gp = gpar(fontsize = 7)
+	) 
+
+p_ggplot = data.frame(value = 1:10) |> ggplot(aes(value)) + geom_density()
+
+wrap_heatmap(p_heatmap) + 
+	p_ggplot +
+	
+	# Add padding for better aesthetics
+	wrap_heatmap(
+		p_heatmap,
+		padding = grid::unit(c(-30, -0, -0, -10), "points" ),
+		clip = FALSE
+	) + 
+	plot_layout(width = c(1, 0.3, 1))
 
 ```
 
@@ -490,7 +546,7 @@ p_heatmap + p_heatmap
 
 ## Add cell borders
 
-```{r borders, fig.width=10, fig.height=10}
+```{r borders, fig.width=10, fig.height=6}
 mtcars_tidy |> 
 	heatmap(
 		`Car name`, Property, Value,	
@@ -501,7 +557,7 @@ mtcars_tidy |>
 
 ## Drop row clustering
 
-```{r droprow, fig.width=10, fig.height=10}
+```{r droprow, fig.width=10, fig.height=6}
 mtcars_tidy |> 
 	heatmap(
 		`Car name`, Property, Value,	
@@ -512,7 +568,7 @@ mtcars_tidy |>
 
 ## Reorder rows elements
 
-```{r reorder, fig.width=10, fig.height=10}
+```{r reorder, fig.width=10, fig.height=6}
 library(forcats)
 mtcars_tidy |> 
 	mutate(`Car name` = forcats::fct_reorder(`Car name`, `Car name`, .desc = TRUE)) %>% 
@@ -525,7 +581,7 @@ mtcars_tidy |>
 
 ## Size of dendrograms
 
-```{r sizedendro, fig.width=10, fig.height=10}
+```{r sizedendro, fig.width=10, fig.height=6}
 mtcars_tidy |> 
 	mutate(`Car name` = forcats::fct_reorder(`Car name`, `Car name`, .desc = TRUE)) %>% 
 	heatmap(
@@ -571,7 +627,7 @@ ComplexHeatmap has some graphical functionalities that are not included in the s
 
 ### Chainging side of legends
 
-```{r sidelegend, fig.width=10, fig.height=10}
+```{r sidelegend, fig.width=10, fig.height=6}
 
 heatmap(mtcars_tidy, `Car name`, Property, Value, scale = "row"	) %>%
 	as_ComplexHeatmap() %>%
@@ -580,7 +636,7 @@ heatmap(mtcars_tidy, `Car name`, Property, Value, scale = "row"	) %>%
 
 ### Add title using `draw` from `ComplexHeatmap`
 
-```{r title, fig.width=10, fig.height=10}
+```{r title, fig.width=10, fig.height=6}
 mtcars_tidy |> 
     heatmap(`Car name`, Property, Value,    scale = "row"   ) |>
     as_ComplexHeatmap() |>
@@ -591,35 +647,7 @@ mtcars_tidy |>
 ```
 
 
-## Using patchwork to integrate heatmaps
 
-```{r patchworkintegrate, fig.width=10, fig.height=10}
-library(ggplot2)
-library(patchwork)
-
-p_heatmap =
-	mtcars_tidy |> 
-	heatmap(
-		`Car name`, Property, Value,	
-		scale = "row", 
-			show_heatmap_legend = FALSE,
-		row_names_gp = gpar(fontsize = 7)
-	) 
-
-p_ggplot = data.frame(value = 1:10) |> ggplot(aes(value)) + geom_density()
-
-wrap_heatmap(p_heatmap) + 
-	p_ggplot +
-	
-	# Add padding for better aesthetics
-	wrap_heatmap(
-		p_heatmap,
-		padding = grid::unit(c(-30, -0, -0, -10), "points" ),
-		clip = FALSE
-	) + 
-	plot_layout(width = c(1, 0.3, 1))
-
-```
 
 ### Add title using `ggtitle` from `ggplot2`
 

@@ -78,27 +78,29 @@ mtcars_tidy_groupings =
 	mutate(property_group = if_else(Property %in% c("cyl", "disp"), "Engine", "Other"))
 
 mtcars_tidy_groupings |> 
-	group_by(vs, property_group) |>
-	heatmap(`Car name`, Property, Value,	scale = "row"	) |>
+	heatmap(`Car name`, Property, Value, scale = "row") |>
+	annotation_group(vs, property_group) |>
 	annotation_tile(hp)
 
 ## ----grouping2, fig.width=10, fig.height=10-----------------------------------
 mtcars_tidy_groupings |> 
-	group_by(vs, property_group) |>
 	heatmap(
-		`Car name`, Property, Value	,	
-		scale = "row",
+		`Car name`, Property, Value ,  
+		scale = "row"
+	) |>
+	annotation_group(
+		vs, property_group,
 		palette_grouping = list(
-			
 			# For first grouping (vs)
 			c("#66C2A5", "#FC8D62"), 
-			
 			# For second grouping (property_group)
 			c("#b58b4c", "#74a6aa")
-		)
+		),
+		group_label_fontsize = 14,
+		show_group_name = TRUE,
+		group_strip_height = grid::unit(20, "pt")
 	) |>
 	annotation_tile(hp)
-
 
 ## ----split, fig.width=10, fig.height=10---------------------------------------
 mtcars_tidy |> 
@@ -157,7 +159,7 @@ mtcars_tidy |>
 		Value,	
 		scale = "row"
 	) |>
-	add_tile(
+	annotation_tile(
 		hp, 
 		palette = c("red", "white", "blue")
 	)
@@ -177,12 +179,29 @@ mtcars_tidy |>
 
 ## ----multiple, fig.width=10, fig.height=10------------------------------------
 tidyHeatmap::pasilla |>
-	group_by(location, type) |>
 	heatmap(
 		.column = sample,
 		.row = symbol,
-		.value = `count normalised adjusted`,	
+		.value = `count normalised adjusted`,  
 		scale = "row"
+	) |>
+	annotation_group(location, type) |>
+	annotation_tile(condition) |>
+	annotation_tile(activation)
+
+## ----multiple-aesthetics, fig.width=10, fig.height=10-------------------------
+tidyHeatmap::pasilla |>
+	heatmap(
+		.column = sample,
+		.row = symbol,
+		.value = `count normalised adjusted`,  
+		scale = "row"
+	) |>
+	annotation_group(
+		location, type,
+		group_label_fontsize = 12,
+		group_strip_height = grid::unit(15, "pt"),
+		show_group_name = FALSE
 	) |>
 	annotation_tile(condition) |>
 	annotation_tile(activation)
@@ -190,7 +209,6 @@ tidyHeatmap::pasilla |>
 ## ----nolegend, fig.width=10, fig.height=10------------------------------------
 
 tidyHeatmap::pasilla |>
-	group_by(location, type) |>
 	heatmap(
 		.column = sample,
 		.row = symbol,
@@ -294,14 +312,46 @@ tidyHeatmap::pasilla |>
 	.size = my_size
 )
 
-## ----sidebyside, warning=FALSE, fig.width=10, fig.height=10-------------------
+## ----sidebyside, warning=FALSE, fig.width=10, fig.height=6--------------------
 
 p_heatmap = heatmap(mtcars_tidy, `Car name`, Property, Value, scale = "row") 
 
-p_heatmap + p_heatmap
+p_heatmap + p_heatmap 
 
 
-## ----borders, fig.width=10, fig.height=10-------------------------------------
+## ----three_ways, warning=FALSE, fig.width=10, fig.height=6--------------------
+as_ComplexHeatmap(p_heatmap) +
+  as_ComplexHeatmap(p_heatmap) +
+  as_ComplexHeatmap(p_heatmap)
+
+## ----patchworkintegrate, fig.width=10, fig.height=6---------------------------
+library(ggplot2)
+library(patchwork)
+
+p_heatmap =
+	mtcars_tidy |> 
+	heatmap(
+		`Car name`, Property, Value,	
+		scale = "row", 
+			show_heatmap_legend = FALSE,
+		row_names_gp = gpar(fontsize = 7)
+	) 
+
+p_ggplot = data.frame(value = 1:10) |> ggplot(aes(value)) + geom_density()
+
+wrap_heatmap(p_heatmap) + 
+	p_ggplot +
+	
+	# Add padding for better aesthetics
+	wrap_heatmap(
+		p_heatmap,
+		padding = grid::unit(c(-30, -0, -0, -10), "points" ),
+		clip = FALSE
+	) + 
+	plot_layout(width = c(1, 0.3, 1))
+
+
+## ----borders, fig.width=10, fig.height=6--------------------------------------
 mtcars_tidy |> 
 	heatmap(
 		`Car name`, Property, Value,	
@@ -309,7 +359,7 @@ mtcars_tidy |>
 		rect_gp = grid::gpar(col = "#161616", lwd = 0.5)
 	) 
 
-## ----droprow, fig.width=10, fig.height=10-------------------------------------
+## ----droprow, fig.width=10, fig.height=6--------------------------------------
 mtcars_tidy |> 
 	heatmap(
 		`Car name`, Property, Value,	
@@ -317,7 +367,7 @@ mtcars_tidy |>
 		cluster_rows = FALSE
 	) 
 
-## ----reorder, fig.width=10, fig.height=10-------------------------------------
+## ----reorder, fig.width=10, fig.height=6--------------------------------------
 library(forcats)
 mtcars_tidy |> 
 	mutate(`Car name` = forcats::fct_reorder(`Car name`, `Car name`, .desc = TRUE)) %>% 
@@ -327,7 +377,7 @@ mtcars_tidy |>
 		cluster_rows = FALSE
 	) 
 
-## ----sizedendro, fig.width=10, fig.height=10----------------------------------
+## ----sizedendro, fig.width=10, fig.height=6-----------------------------------
 mtcars_tidy |> 
 	mutate(`Car name` = forcats::fct_reorder(`Car name`, `Car name`, .desc = TRUE)) %>% 
 	heatmap(
@@ -358,13 +408,13 @@ mtcars_tidy |>
 	) |> 
   annotation_numeric(hp, align_to="right")
 
-## ----sidelegend, fig.width=10, fig.height=10----------------------------------
+## ----sidelegend, fig.width=10, fig.height=6-----------------------------------
 
 heatmap(mtcars_tidy, `Car name`, Property, Value, scale = "row"	) %>%
 	as_ComplexHeatmap() %>%
 	ComplexHeatmap::draw(heatmap_legend_side = "left"	)
 
-## ----title, fig.width=10, fig.height=10---------------------------------------
+## ----title, fig.width=10, fig.height=6----------------------------------------
 mtcars_tidy |> 
     heatmap(`Car name`, Property, Value,    scale = "row"   ) |>
     as_ComplexHeatmap() |>
@@ -372,33 +422,6 @@ mtcars_tidy |>
         column_title = "TITLE", 
         column_title_gp = gpar(fontsize = 16)
     )
-
-## ----patchworkintegrate, fig.width=10, fig.height=10--------------------------
-library(ggplot2)
-library(patchwork)
-
-p_heatmap =
-	mtcars_tidy |> 
-	heatmap(
-		`Car name`, Property, Value,	
-		scale = "row", 
-			show_heatmap_legend = FALSE,
-		row_names_gp = gpar(fontsize = 7)
-	) 
-
-p_ggplot = data.frame(value = 1:10) |> ggplot(aes(value)) + geom_density()
-
-wrap_heatmap(p_heatmap) + 
-	p_ggplot +
-	
-	# Add padding for better aesthetics
-	wrap_heatmap(
-		p_heatmap,
-		padding = grid::unit(c(-30, -0, -0, -10), "points" ),
-		clip = FALSE
-	) + 
-	plot_layout(width = c(1, 0.3, 1))
-
 
 ## ----title2, fig.width=10, fig.height=10--------------------------------------
 mtcars_tidy |> 

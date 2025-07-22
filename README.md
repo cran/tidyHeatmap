@@ -20,19 +20,6 @@ Mangiola et al., (2020). tidyHeatmap: an R package for modular heatmap
 production based on tidy principles. Journal of Open Source Software,
 5(52), 2472, <https://doi.org/10.21105/joss.02472>
 
-Please have a look also to
-
-- [tidygate](https://github.com/stemangiola/tidygate/) for adding custom
-  gate information to your tibble
-- [tidySingleCellExperiment](https://stemangiola.github.io/tidySingleCellExperiment/)
-  for tidy manipulation of Seurat objects
-- [tidyseurat](https://stemangiola.github.io/tidyseurat/) for tidy
-  manipulation of Seurat objects
-- [tidybulk](https://stemangiola.github.io/tidybulk/) for tidy
-  high-level data analysis and manipulation
-- [tidySummarizedExperiment](https://stemangiola.github.io/tidySummarizedExperiment/)
-  for heatmaps produced with tidy principles
-
 ## Full documentation [here](https://stemangiola.github.io/tidyHeatmap/articles/introduction.html)
 
 ``` r
@@ -47,18 +34,19 @@ pasilla_plus <-
 
 # Plot
 pasilla_plus |>
-	heatmap(
-		.column = sample,
-		.row = symbol,
-		.value = `count normalised adjusted`,	
-		scale = "row"
-	) |>
-	annotation_tile(condition) |>
-	annotation_point(activation) |>
-	annotation_numeric(activation_3) |>
-	annotation_tile(activation_2) |>
-	annotation_bar(size) |>
-	annotation_line(age)
+    heatmap(
+        .column = sample,
+        .row = symbol,
+        .value = `count normalised adjusted`,   
+        scale = "row"
+    ) |>
+    annotation_group(location) |>
+    annotation_tile(condition, show_legend = FALSE) |>
+    annotation_point(activation) |>
+    annotation_numeric(activation_3) |>
+    annotation_tile(activation_2) |>
+    annotation_bar(size) |>
+    annotation_line(age)
 ```
 
 <img src="man/figures/example_plot.png" width="100%" />
@@ -66,17 +54,40 @@ pasilla_plus |>
 **Advantages:**
 
 - Modular annotation with just specifying column names
-- Custom grouping of rows is easy to specify providing a grouped tbl.
-  For example `df |> group_by(...)`
+- Custom grouping of rows/columns is easy to specify with `annotation_group`, e.g. `heatmap(...) |> annotation_group(...)`
 - Labels size adjusted by row and column total number
 - Default use of Brewer and Viridis palettes
+
+## Retrieve heatmap data and dendrograms
+
+After creating a heatmap, you can extract the matrix and dendrograms exactly as they appear in the plot:
+
+``` r
+# Create heatmap
+hm <- tidyHeatmap::N52 |>
+  tidyHeatmap::heatmap(
+    .row = symbol_ct,
+    .column = UBR,
+    .value = `read count normalised log`
+  )
+
+# Extract heatmap data as plotted
+result <- hm |> get_heatmap_data()
+ordered_matrix <- result$matrix        # Matrix with rows/columns in heatmap order
+row_dendrogram <- result$row_dend      # Row dendrogram object
+column_dendrogram <- result$column_dend # Column dendrogram object
+
+# All have consistent row and column names
+print(rownames(ordered_matrix))
+print(labels(row_dendrogram))
+```
 
 ## Functions/utilities available
 
 | Function             | Description                                                                 |
 |----------------------|-----------------------------------------------------------------------------|
 | `heatmap`            | Plots base heatmap                                                          |
-| `group_by`           | `dplyr` function - groups heatpmap rows/columns                             |
+| `annotation_group`   | Adds group annotation strips and grouping to the heatmap                    |
 | `annotation_tile`    | Adds tile annotation to the heatmap                                         |
 | `annotation_point`   | Adds point annotation to the heatmap                                        |
 | `annotation_bar`     | Adds bar annotation to the heatmap                                          |
@@ -92,9 +103,10 @@ pasilla_plus |>
 | `layer_asterisk`     | Add layer of symbols on top of the heatmap                                  |
 | `split_rows`         | Splits the rows based on the dendogram                                      |
 | `split_columns`      | Splits the columns based on the dendogram                                   |
+| `get_heatmap_data`   | Retrieves matrix and dendrograms exactly as plotted                       |
 | `save_pdf`           | Saves the PDF of the heatmap                                                |
 | `+`                  | Integrate heatmaps side-by-side                                             |
-| `as_ComplexHeatmap`  | Convert the tidyHeatmap output to ComplexHeatmap for non-standard “drawing” |
+| `as_ComplexHeatmap`  | Convert the tidyHeatmap output to ComplexHeatmap for non-standard "drawing" |
 | `wrap_heatmap`       | Allows the integration with the `patchwork` package                         |
 
 ## Installation
@@ -117,3 +129,5 @@ install.packages("tidyHeatmap")
 If you want to contribute to the software, report issues or problems
 with the software or seek support please open an issue
 [here](https://github.com/stemangiola/tidyHeatmap/issues)
+
+
