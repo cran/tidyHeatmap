@@ -399,6 +399,16 @@ mtcars_tidy |>
 		row_title_gp = gpar(fontsize = 7)
 	) 
 
+## ----removetitles, fig.width=10, fig.height=10--------------------------------
+mtcars_tidy |> 
+	mutate(`Car name` = forcats::fct_reorder(`Car name`, `Car name`, .desc = TRUE)) |> 
+	heatmap(
+		`Car name`, Property, Value,	
+		scale = "row", 
+		row_title = "",      # Remove row title
+		column_title = ""    # Remove column title
+	) 
+
 ## ----align_numeric, fig.width=10, fig.height=10-------------------------------
 mtcars_tidy |> 
 	mutate(`Car name` = forcats::fct_reorder(`Car name`, `Car name`, .desc = TRUE)) %>% 
