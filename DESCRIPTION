@@ -1,7 +1,7 @@
 Type: Package
 Package: tidyHeatmap
 Title: A Tidy Implementation of Heatmap
-Version: 1.13.1
+Version: 1.13.4
 Authors@R: 
     c(person(given = "Stefano",
            family = "Mangiola",
@@ -45,6 +45,6 @@ LazyData: true
 RoxygenNote: 7.3.3
 Language: en-US
 NeedsCompilation: no
-Packaged: 2025-10-29 01:05:24 UTC; a1234450
+Packaged: 2026-12-18 05:24:01 UTC; a1234450
 Repository: CRAN
-Date/Publication: 2025-10-30 07:50:02 UTC
+Date/Publication: 2026-12-18 05:40:31 UTC

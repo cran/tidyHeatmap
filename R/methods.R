@@ -277,20 +277,8 @@ heatmap_ <-
 		# Check if scale is of correct type
 		if(scale %in% c("none", "row", "column", "both") |> not()) stop("tidyHeatmap says: the scale parameter has to be one of c(\"none\", \"row\", \"column\", \"both\")")
 		
-		# # Message about change of style, once per session
-		# if(length(palette_grouping)==0 & getOption("tidyHeatmap_white_group_message",TRUE)) {
-		# 	message("tidyHeatmap says: (once per session) from release 1.2.3 the grouping labels have white background by default. To add color for one-ay grouping specify palette_grouping = list(c(\"red\", \"blue\"))")
-		# 	options("tidyHeatmap_white_group_message"=FALSE) 
-		# }
-		
-		# Message about change of scale, once per session
-		if(scale == "none" & getOption("tidyHeatmap_default_scaling_none",TRUE)) {
-			message("tidyHeatmap says: (once per session) from release 1.7.0 the scaling is set to \"none\" by default. Please use scale = \"row\", \"column\" or \"both\" to apply scaling")
-			options("tidyHeatmap_default_scaling_none"=FALSE) 
-		}
-		
 		# Citation reminder message, once per session
-		rlang::inform("tidyHeatmap says: If you use tidyHeatmap for scientific research, please cite: Mangiola, S. and Papenfuss, A.T., 2020. 'tidyHeatmap: an R package for modular heatmap production based on tidy principles.' Journal of Open Source Software. doi:10.21105/joss.02472.", .frequency = "once", .frequency_id = "tidyHeatmap_citation_reminder")
+		# rlang::inform("tidyHeatmap says: citing visualisation tools helps sustainable development: Mangiola, S. et al., 2020. JOSS", .frequency = "once", .frequency_id = "tidyHeatmap_citation_reminder")
 		
 		.row = enquo(.row)
 		.column = enquo(.column)
@@ -309,7 +297,7 @@ heatmap_ <-
 			
 		}
 		
-		.data |> 
+		hm = .data |> 
 			
 			# # Check if data is rectangular
 			# ifelse_pipe(
@@ -327,10 +315,14 @@ heatmap_ <-
 				palette_value = palette_value,
 				palette_grouping = palette_grouping,
 				...
-			)		|>
-			
-			# Add group annotation if any
-			when( "groups" %in%  (attributes(.data) |> names()) ~ 	add_grouping(.), ~ (.))
+			)
+		
+		# Add group annotation if any
+		if ("groups" %in% (attributes(.data) |> names())) {
+			hm = add_grouping(hm)
+		}
+		
+		hm
 		
 	}
 
@@ -432,26 +424,28 @@ setMethod("annotation_tile", "InputHeatmap", function(.data,
 	
 	.column = enquo(.column)
 	
+	col_class = .data@data |>
+		ungroup() |>
+		select(!!.column) |>
+		sapply(class)
+	
+	# If annotation is discrete
+	palette_discrete = list()
+	if (col_class %in% c("factor", "character", "logical") & !is.null(palette)) {
+		palette_discrete = list(palette)
+	}
+	
+	# If annotation is continuous
+	palette_continuous = list()
+	if (col_class %in% c("integer", "numerical", "numeric", "double") & !is.null(palette)) {
+		palette_continuous = list(palette)
+	}
+	
 	.data |> add_annotation(
 		!!.column,
 		type = "tile",
-		
-		# If annotation is discrete
-		palette_discrete = 
-			.data@data |> 
-			ungroup() |>
-			select(!!.column) |> 
-			sapply(class) |> 
-			when(. %in% c("factor", "character", "logical") &	!is.null(palette) ~ list(palette), ~ list()),
-		
-		# If annotation is continuous
-		palette_continuous = 
-			.data@data |> 
-			ungroup() |>
-			select(!!.column) |> 
-			sapply(class) |> 
-			when(. %in% c("integer", "numerical", "numeric", "double") &	!is.null(palette) ~ list(palette), ~ list()),
-		
+		palette_discrete = palette_discrete,
+		palette_continuous = palette_continuous,
 		size = size,
 		...
 	)
@@ -1219,36 +1213,36 @@ setMethod("layer_text", "InputHeatmap", function(.data,
 	# Extract the abundance matrix for dimensions of the text
 	abundance_mat = .data@input[[1]]
 
-	# Append which cells have to be signed
-	.data@layer_text= 
-		.data@layer_text |>
-		bind_rows(
-			
-			.data_drame |>
-				droplevels() |>
-				mutate(
-					column = !!.horizontal %>%  as.factor()  %>%  as.integer(),
-					row = !!.vertical  %>%  as.factor() %>% as.integer()
-				) |>
-				filter(...) |>
-				mutate(text := as.character( !!enquo(.value) )) |> 
-				
-				# Add size
-				when(
-					quo_is_null(.size) ~ mutate(., size = min(12, 320 / max(dim(abundance_mat)) )) ,
-					~ mutate(., size := !!.size )
-					) |> 
-				
-				# Add color
-				when(
-					quo_is_null(.color) ~ mutate(., color = "#000000"),
-					~ mutate(., color := !!.color)
-				) |>
-				
-				select(column, row, text, size, color) 
-				
+	# Get the row and column names from the matrix to ensure correct position mapping
+	mat_rownames = rownames(abundance_mat)
+	mat_colnames = colnames(abundance_mat)
 
-		)
+	# Append which cells have to be signed
+	text_df = .data_drame |>
+		droplevels() |>
+		mutate(
+			column = match(as.character(!!.horizontal), mat_colnames),
+			row = match(as.character(!!.vertical), mat_rownames)
+		) |>
+		filter(...) |>
+		mutate(text := as.character( !!enquo(.value) ))
+	
+	# Add size
+	if (quo_is_null(.size)) {
+		text_df = mutate(text_df, size = min(12, 320 / max(dim(abundance_mat))))
+	} else {
+		text_df = mutate(text_df, size := !!.size)
+	}
+	
+	# Add color
+	if (quo_is_null(.color)) {
+		text_df = mutate(text_df, color = "#000000")
+	} else {
+		text_df = mutate(text_df, color := !!.color)
+	}
+	
+	.data@layer_text = .data@layer_text |>
+		bind_rows(text_df |> select(column, row, text, size, color))
 	
 	.data
 	
@@ -1263,7 +1257,6 @@ setMethod("layer_text", "InputHeatmap", function(.data,
 #'
 #' @importFrom stats hclust
 #' @importFrom dendextend cutree
-#' @importFrom purrr when
 #' 
 #'
 #' @name split_rows
@@ -1314,14 +1307,14 @@ setMethod("split_rows", "InputHeatmap", function(.data,
 																								 number_of_groups){
 	
 	# Get the same methods as the heatmap
-	distance_method = .data@input |> when(
-		"clustering_distance_rows" %in% names(.) ~ .data@input$clustering_distance_rows,
-		~ "euclidean"
-	)
-	clustering_method = .data@input |> when(
-		"clustering_method_rows" %in% names(.) ~ .data@input$clustering_method_rows,
-		~ "complete"
-	)
+	distance_method = "euclidean"
+	if ("clustering_distance_rows" %in% names(.data@input)) {
+		distance_method = .data@input$clustering_distance_rows
+	}
+	clustering_method = "complete"
+	if ("clustering_method_rows" %in% names(.data@input)) {
+		clustering_method = .data@input$clustering_method_rows
+	}
 	
 	# Get clusters
 	hr = 
@@ -1393,14 +1386,14 @@ setMethod("split_columns", "InputHeatmap", function(.data,
 																										number_of_groups){
 	
 	# Get the same methods as the heatmap
-	distance_method = .data@input |> when(
-		"clustering_distance_columns" %in% names(.) ~ .data@input$clustering_distance_columns,
-		~ "euclidean"
-	)
-	clustering_method = .data@input |> when(
-		"clustering_method_columns" %in% names(.) ~ .data@input$clustering_method_columns,
-		~ "complete"
-	)
+	distance_method = "euclidean"
+	if ("clustering_distance_columns" %in% names(.data@input)) {
+		distance_method = .data@input$clustering_distance_columns
+	}
+	clustering_method = "complete"
+	if ("clustering_method_columns" %in% names(.data@input)) {
+		clustering_method = .data@input$clustering_method_columns
+	}
 	
 	# Get clusters
 	hr = 
